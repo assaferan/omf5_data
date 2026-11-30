@@ -102,12 +102,32 @@ def signature(form, N):
     source.  (Not the field_poly: omf5 takes the minimal polynomial of the first eigenvalue
     that generates the field, so it depends on which primes divide the level.)
     """
-    _, _, _, F, lp, lp2 = form
-    good = [p for p in sorted(lp) if N % p]
-    comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
-    return (tuple(tuple(lp[p].charpoly().list()) for p in good),
-            tuple(tuple(lp2[p].charpoly().list()) for p in sorted(lp2) if N % p),
-            tuple(comb.charpoly().list()))
+    key = (id(form), N)
+    if key not in _signatures:
+        _, _, _, F, lp, lp2 = form
+        good = [p for p in sorted(lp) if N % p]
+        comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
+        _signatures[key] = (tuple(tuple(charpoly(lp[p]).list()) for p in good),
+                            tuple(tuple(charpoly(lp2[p]).list()) for p in sorted(lp2) if N % p),
+                            tuple(charpoly(comb).list()))
+    return _signatures[key]
+
+
+_signatures = {}
+
+
+def charpoly(x):
+    """
+    The characteristic polynomial of x, checked.  Above degree 25, Sage 10.3's
+    x.charpoly() uses its matrix charpoly, which can return a wrong polynomial: on the
+    43-orbits of weight (2, 1) at levels 73 and 146 it gave a different T(p) charpoly in
+    about one process in three, at a different prime each time.  So PARI computes it here,
+    and it must be m^e with m irreducible and m(x) = 0 (so m is the minimal polynomial of x).
+    """
+    c = x.charpoly(algorithm='pari')
+    m = c.radical()
+    assert m(x) == 0 and m.is_irreducible() and c == m**(c.degree() // m.degree()), x
+    return c
 
 
 def eichler_invariants(wt0dir, N):
