@@ -73,7 +73,10 @@ def weight_of(W):
 
 
 def run_forms(rundir, N, W):
-    """[(d, type, field_poly coefficients, F, {p: T(p)}, {p: T(p,2)})] of the run of level N."""
+    """
+    [(d, type, field_poly coefficients, F, {p: T(p)}, {p: T(p,2)}, {N: signature})] of the run
+    of level N.  The last dict caches signature(form, N) on the form itself.
+    """
     fname = os.path.join(rundir, '%d_%s.out' % (N, W))
     if not os.path.exists(fname) or os.path.getsize(fname) == 0:
         return None
@@ -91,7 +94,7 @@ def run_forms(rundir, N, W):
             assert len(f['lambda_p']) == len(good) and len(f['lambda_p_square']) == len(good_sq), (N, d)
             lp = {p: F(sage_eval(s, locals={'a': a})) for p, s in zip(good, f['lambda_p'])}
             lp2 = {p: F(sage_eval(s, locals={'a': a})) for p, s in zip(good_sq, f['lambda_p_square'])}
-            out.append((int(d), f['aut_rep_type'], [int(x) for x in c[1:]], F, lp, lp2))
+            out.append((int(d), f['aut_rep_type'], [int(x) for x in c[1:]], F, lp, lp2, {}))
     return out
 
 
@@ -102,12 +105,30 @@ def signature(form, N):
     source.  (Not the field_poly: omf5 takes the minimal polynomial of the first eigenvalue
     that generates the field, so it depends on which primes divide the level.)
     """
-    _, _, _, F, lp, lp2 = form
-    good = [p for p in sorted(lp) if N % p]
-    comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
-    return (tuple(tuple(lp[p].charpoly().list()) for p in good),
-            tuple(tuple(lp2[p].charpoly().list()) for p in sorted(lp2) if N % p),
-            tuple(comb.charpoly().list()))
+    _, _, _, F, lp, lp2, sigs = form
+    if N not in sigs:
+        good = [p for p in sorted(lp) if N % p]
+        comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
+        sigs[N] = (tuple(tuple(charpoly(lp[p]).list()) for p in good),
+                   tuple(tuple(charpoly(lp2[p]).list()) for p in sorted(lp2) if N % p),
+                   tuple(charpoly(comb).list()))
+    return sigs[N]
+
+
+def charpoly(x):
+    """
+    The characteristic polynomial of x, checked.  Above degree 25, Sage 10.3's
+    x.charpoly() uses its matrix charpoly, which can return a wrong polynomial: on the
+    43-orbits of weight (2, 1) at levels 73 and 146 it gave a different T(p) charpoly in
+    about one process in three, at a different prime each time.  So PARI computes it here,
+    and it must be m^e with m irreducible and m(x) = 0 (so m is the minimal polynomial of x),
+    of the degree of the field of x.
+    """
+    c = x.charpoly(algorithm='pari')
+    m = c.radical()
+    assert c.degree() == x.parent().degree(), x
+    assert m(x) == 0 and m.is_irreducible() and c == m**(c.degree() // m.degree()), x
+    return c
 
 
 def eichler_invariants(wt0dir, N):
@@ -128,7 +149,7 @@ def process(N, W, runs, wt0dir, outdir, summary):
     ps, sq_ps = prime_range(B), [p for p in prime_range(PREC) if p * p < PREC]
     rows, records, dims, types = [], [], {}, {}
     for form in forms:
-        d, typ, coeffs, F, lp, lp2 = form
+        d, typ, coeffs, F, lp, lp2, _ = form
         if typ == 'G':
             for M in sorted(runs):
                 if M < N and N % M == 0 and runs[M] is not None:
