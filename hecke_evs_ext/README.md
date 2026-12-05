@@ -26,6 +26,15 @@ The space at d = 1 has dimension 8:
 
 At p = 61, 2.K.61.3.0.a.a has c = 145 and eps_61 = -1, so the bad Euler factor is (1 - 84x + 61^3 x^2)(1 - 61x). With it, PARI's lfuncheckfeq on 1084 coefficients holds with root number +1 to 2^-191, and the L-function calculator certifies the L-function (rank 0, root number +1). The factor (1 - 83x + 61^3 x^2)(1 - 61x), from c = 145 + eps_61, holds only to 2^-47 and is not certified.
 
+## 3_0/N69, N73, N79, N89: weight (3,0), levels 69, 73, 79 and 89
+
+omf5 commit 0d2c6a1, genus file `qf5plain.txt` (= *qf5.db*, without -isom), `-disc=N -format=GG`. These are the eigenvalues used for the 40-bit L-functions of the rational nonlifts 2.K.69.3.0.a.a, 2.K.73.3.0.a.a, 2.K.79.3.0.a.a and 2.K.89.3.0.a.a (field_poly `'2  6 1'`, `'2  6 1'`, `'2  5 1'` and `'2  4 1'`).
+
+- **raw_tp/q{p}.txt**: T(p) for every prime p up to the number of coefficients the 40-bit L-function needs (577, 593, 619 and 653), including the bad primes, with T(p,2) when p^2 is at most that bound. The command is in `raw_tp/one.sh N p bound`.
+- **raw_sq/s{p}.txt**: T(p) and T(p,2) for the primes 29 <= p < 100 whose T(p,2) raw_tp lacks, which the Euler factors below 100 need. The command is in `raw_sq/one.sh N p`.
+
+Every orbit has degree at most 8, so the files are as omf5 printed them. The signs of the matrices on nontrivial conductors come from omf5's own isometries, as in runs from *qf5isom.txt*, not from *qf5db.sage* (see the main README). Eigenvalues do not depend on this.
+
 ## Reduced files
 
 Where noted below, a file is reduced. Orbits of degree at most 20 are kept as omf5 printed them. For a larger orbit, `lambda_p` and `lambda_p_square` are replaced by `trace_lambda_p` and `trace_lambda_p_square`, their traces from the Hecke field to Q, and `field_poly` is kept. This follows **hecke_evs_3_0**, which stores only traces for orbits of degree greater than 20. The raw output would be 4 to 500 times larger. Almost all of it is the eigenvalues of these orbits, printed as polynomials of degree up to 265 with large rational coefficients.

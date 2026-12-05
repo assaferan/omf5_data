@@ -1,0 +1,61 @@
+Warning: without -prec the types of the forms are not determined: they are printed as U, and as O for the old forms. Use -prec=L to determine them.
+constructing eigenvector for poly
+x-4
+constructing eigenvector for poly
+x-15
+constructing eigenvector for poly
+x^2-10*x+17
+constructing eigenvector for poly
+x+6
+constructing eigenvector for poly
+x^2-8*x+11
+computing eigenvectors took 0.013238 sec
+For conductor 1, eigenvectors are:
+4 4 -7 4 over Number field with defining polynomial x-4
+1 1 1 1 over Number field with defining polynomial x-15
+-a+9 3*a-21 0 -2 over Number field with defining polynomial x^2-10*x+17
+For conductor 3, eigenvectors are:
+For conductor 23, eigenvectors are:
+For conductor 69, eigenvectors are:
+4 -12 -3 over Number field with defining polynomial x+6
+-a+3 -a+5 -2 over Number field with defining polynomial x^2-8*x+11
+Found form of type U at total_idx = 0, c = 0, form_idx = 0
+Found form of type U at total_idx = 1, c = 0, form_idx = 1
+Found form of type U at total_idx = 2, c = 0, form_idx = 2
+Found form of type U at total_idx = 3, c = 3, form_idx = 0
+Found form of type U at total_idx = 4, c = 3, form_idx = 1
+For conductor 1:
+traces of hecke eigenvalues of T_{p^1} are:
+226 
+computing eigenvalues for k = 1, took 0.047416 sec
+traces of hecke eigenvalues of T_{p^2} are:
+-1152 
+computing eigenvalues for k = 2, took 9.788979 sec
+traces of hecke eigenvalues of T_{p^1} are:
+5220 
+computing eigenvalues for k = 1, took 0.027617 sec
+traces of hecke eigenvalues of T_{p^2} are:
+88740 
+computing eigenvalues for k = 2, took 6.911124 sec
+traces of hecke eigenvalues of T_{p^1} are:
+708 
+computing eigenvalues for k = 1, took 0.027242 sec
+traces of hecke eigenvalues of T_{p^2} are:
+2304 
+computing eigenvalues for k = 2, took 6.817480 sec
+For conductor 3:
+For conductor 23:
+For conductor 69:
+traces of hecke eigenvalues of T_{p^1} are:
+50 
+computing eigenvalues for k = 1, took 0.067353 sec
+traces of hecke eigenvalues of T_{p^2} are:
+-140 
+computing eigenvalues for k = 2, took 11.686719 sec
+traces of hecke eigenvalues of T_{p^1} are:
+462 
+computing eigenvalues for k = 1, took 0.066966 sec
+traces of hecke eigenvalues of T_{p^2} are:
+-2124 
+computing eigenvalues for k = 2, took 11.653957 sec
+p=17 wall=47.15
