@@ -1,0 +1,57 @@
+Warning: without -prec the types of the forms are not determined: they are printed as U, and as O for the old forms. Use -prec=L to determine them.
+constructing eigenvector for poly
+x-2
+constructing eigenvector for poly
+x-15
+constructing eigenvector for poly
+x+4
+constructing eigenvector for poly
+x-5
+constructing eigenvector for poly
+x^6-36*x^5+513*x^4-3648*x^3+13351*x^2-23176*x+14979
+computing eigenvectors took 0.037256 sec
+For conductor 1, eigenvectors are:
+4 0 4 -9 -1 -4 3 0 -6 -12 over Number field with defining polynomial x-2
+1 1 1 1 1 1 1 1 1 1 over Number field with defining polynomial x-15
+-2 3 4 6 0 0 -2 0 0 -12 over Number field with defining polynomial x+4
+1 0 -2 0 -1 2 0 0 3 -3 over Number field with defining polynomial x-5
+-18*a^5 + 534*a^4 - 5936*a^3 + 30448*a^2 - 70846*a + 60218 56*a^5 - 1816*a^4 + 22640*a^3 - 133732*a^2 + 363992*a - 341764 -28*a^5 + 832*a^4 - 9456*a^3 + 50944*a^2 - 128548*a + 119792 -46*a^5 + 1410*a^4 - 16452*a^3 + 89896*a^2 - 223310*a + 188822 10*a^5 - 194*a^4 + 768*a^3 + 5148*a^2 - 38554*a + 52214 -72*a^4 + 1880*a^3 - 17232*a^2 + 63264*a - 70240 20*a^4 - 572*a^3 + 5404*a^2 - 18596*a + 13616 -92*a^4 + 2296*a^3 - 20264*a^2 + 70368*a - 65620 224*a^4 - 6024*a^3 + 57008*a^2 - 217464*a + 257072 -128*a^4 + 3240*a^3 - 28744*a^2 + 101576*a - 106984 over Number field with defining polynomial x^6-36*x^5+513*x^4-3648*x^3+13351*x^2-23176*x+14979
+For conductor 89, eigenvectors are:
+Found form of type U at total_idx = 0, c = 0, form_idx = 0
+Found form of type U at total_idx = 1, c = 0, form_idx = 1
+Found form of type U at total_idx = 2, c = 0, form_idx = 2
+Found form of type U at total_idx = 3, c = 0, form_idx = 3
+Found form of type U at total_idx = 4, c = 0, form_idx = 4
+For conductor 1:
+traces of hecke eigenvalues of T_{p^1} are:
+13094 
+computing eigenvalues for k = 1, took 6.720936 sec
+traces of hecke eigenvalues of T_{p^2} are:
+
+computing eigenvalues for k = 2, took 0.000004 sec
+traces of hecke eigenvalues of T_{p^1} are:
+1455780 
+computing eigenvalues for k = 1, took 6.856782 sec
+traces of hecke eigenvalues of T_{p^2} are:
+
+computing eigenvalues for k = 2, took 0.000004 sec
+traces of hecke eigenvalues of T_{p^1} are:
+-849 
+computing eigenvalues for k = 1, took 6.735397 sec
+traces of hecke eigenvalues of T_{p^2} are:
+
+computing eigenvalues for k = 2, took 0.000006 sec
+traces of hecke eigenvalues of T_{p^1} are:
+15188 
+computing eigenvalues for k = 1, took 6.754767 sec
+traces of hecke eigenvalues of T_{p^2} are:
+
+computing eigenvalues for k = 2, took 0.000006 sec
+traces of hecke eigenvalues of T_{p^1} are:
+77982 
+computing eigenvalues for k = 1, took 6.867701 sec
+traces of hecke eigenvalues of T_{p^2} are:
+
+computing eigenvalues for k = 2, took 0.000005 sec
+For conductor 89:
+p=113 wall=34.13
