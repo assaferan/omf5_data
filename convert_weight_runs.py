@@ -42,7 +42,19 @@ level 1 is not recognized: this needs S_{k,j}(Sp(4, Z)) = 0, which holds for (4,
 OUTDIR/summary_K_J.json has, for each level, the dimensions of the new forms of type G for
 each Atkin-Lehner string, and the number of forms of each type.
 
-    sage -python convert_weight_runs.py --weight=W RUNDIR WT0DIR OUTDIR N [N ...]
+    sage -python convert_weight_runs.py --weight=W [--prec=P] [--pattern=PAT] [--level1=FILE]
+        RUNDIR WT0DIR OUTDIR N [N ...]
+
+--prec (default 200) is the -prec of the runs. --pattern names a run file, with the fields
+N, W, k, j (default '%(N)d_%(W)s.out'; the 2026-12 sweep writes '%(N)d_%(k)d_%(j)d.out').
+--level1 is a json list of the forms of type G of level 1 stored in the database (label,
+weight, dim, trace_lambda_p for p < 100): a form of type G of level N of the same weight,
+dimension and traces at the primes p not dividing N is an old form from level 1 ('O').
+Level 2 has no weight-0 data (its lattice, D5, is not in qf5db): its Eichler invariant is
+e_2 = -1, as for every prime p in the set D of the genus.
+
+Forms that omf5 prints with 'exact' False (-embeddings, degree > 20) are read through the
+characteristic polynomials and the traces of T(p)^2 that omf5 prints, without their field.
 
 The runs of hecke_evs_4_0 and hecke_evs_3_2 used omf5 855b651.
 """
@@ -56,7 +68,9 @@ from sage.all import PolynomialRing, QQ, NumberField, prime_divisors, prime_rang
 
 from add_coordinates_14_20 import orbit_data, KEYS
 
-PREC = 200
+PREC = 200       # --prec
+PATTERN = '%(N)d_%(W)s.out'
+LEVEL1 = []
 B = 100           # T(p) stored for p < B, as in hecke_evs_3_0
 MAX_RING_DEGREE = 20
 
@@ -74,10 +88,14 @@ def weight_of(W):
 
 def run_forms(rundir, N, W):
     """
-    [(d, type, field_poly coefficients, F, {p: T(p)}, {p: T(p,2)}, {N: signature})] of the run
-    of level N.  The last dict caches signature(form, N) on the form itself.
+    [(d, type, field_poly coefficients, F, {p: T(p)}, {p: T(p,2)}, {N: signature}, extra)] of
+    the run of level N.  The 7th entry caches signature(form, N) on the form itself.  For a
+    form omf5 prints without its exact eigenvalues ('exact' False), F is None and the two
+    dicts are empty; extra has the characteristic polynomials ('cp', 'cp2': {p: tuple}) and the
+    traces of T(p)^2 ('trsq'), which omf5 prints for every form.
     """
-    fname = os.path.join(rundir, '%d_%s.out' % (N, W))
+    a, b, k, j = weight_of(W)
+    fname = os.path.join(rundir, PATTERN % {'N': N, 'W': W, 'k': k, 'j': j})
     if not os.path.exists(fname) or os.path.getsize(fname) == 0:
         return None
     Qx = PolynomialRing(QQ, 'x')
@@ -89,13 +107,44 @@ def run_forms(rundir, N, W):
             c = f['field_poly'].split()
             assert int(c[0]) == len(c) - 1, (N, d, f['field_poly'])
             pol = Qx([int(x) for x in c[1:]])
+            extra = {}
+            if 'charpoly_p' in f:
+                assert len(f['charpoly_p']) == len(good) and len(f['charpoly_p_square']) == len(good_sq), (N, d)
+                extra = {'cp': {p: tuple(int(x) for x in cp) for p, cp in zip(good, f['charpoly_p'])},
+                         'cp2': {p: tuple(int(x) for x in cp) for p, cp in zip(good_sq, f['charpoly_p_square'])},
+                         'trsq': {p: int(t) for p, t in zip(good, f['trace_p_squared'])}}
+            if f.get('exact', True) is False:
+                assert extra and pol.degree() > MAX_RING_DEGREE, (N, d, pol.degree())
+                out.append((int(d), f['aut_rep_type'], [int(x) for x in c[1:]], None, {}, {}, {}, extra))
+                continue
             F = NumberField(pol, 'a')
             a = F.gen()
             assert len(f['lambda_p']) == len(good) and len(f['lambda_p_square']) == len(good_sq), (N, d)
             lp = {p: F(sage_eval(s, locals={'a': a})) for p, s in zip(good, f['lambda_p'])}
             lp2 = {p: F(sage_eval(s, locals={'a': a})) for p, s in zip(good_sq, f['lambda_p_square'])}
-            out.append((int(d), f['aut_rep_type'], [int(x) for x in c[1:]], F, lp, lp2, {}))
+            out.append((int(d), f['aut_rep_type'], [int(x) for x in c[1:]], F, lp, lp2, {}, extra))
     return out
+
+
+def degree(form):
+    return len(form[2]) - 1
+
+
+def trace_at(form, p):
+    """The trace of T(p), p prime to the level."""
+    F, lp, extra = form[3], form[4], form[7]
+    if F is not None:
+        return int(lp[p].trace())
+    cp = extra['cp'][p]
+    return -cp[-2]
+
+
+def trace_sq_at(form, p):
+    """The trace of T(p,2), p prime to the level, p^2 < PREC."""
+    F, lp2, extra = form[3], form[5], form[7]
+    if F is not None:
+        return int(lp2[p].trace())
+    return -extra['cp2'][p][-2]
 
 
 def signature(form, N):
@@ -103,16 +152,53 @@ def signature(form, N):
     The characteristic polynomials of the eigenvalues at the primes not dividing N, and of
     T(q1) + 2 T(q2) + 3 T(q3) for the first three of them: equal for an old form and its
     source.  (Not the field_poly: omf5 takes the minimal polynomial of the first eigenvalue
-    that generates the field, so it depends on which primes divide the level.)
+    that generates the field, so it depends on which primes divide the level.)  A form
+    without its field (omf5 -embeddings) has the charpolys omf5 prints and the traces of
+    T(p)^2 in place of the combination; then both forms are compared that way.
     """
-    _, _, _, F, lp, lp2, sigs = form
-    if N not in sigs:
-        good = [p for p in sorted(lp) if N % p]
-        comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
-        sigs[N] = (tuple(tuple(charpoly(lp[p]).list()) for p in good),
-                   tuple(tuple(charpoly(lp2[p]).list()) for p in sorted(lp2) if N % p),
-                   tuple(charpoly(comb).list()))
-    return sigs[N]
+    _, _, _, F, lp, lp2, sigs, extra = form
+    key = (N, F is None)
+    if key not in sigs:
+        if F is None:
+            good = [p for p in sorted(extra['cp']) if N % p]
+            sigs[key] = (tuple(extra['cp'][p] for p in good),
+                         tuple(extra['cp2'][p] for p in sorted(extra['cp2']) if N % p),
+                         tuple(extra['trsq'][p] for p in good))
+        else:
+            good = [p for p in sorted(lp) if N % p]
+            comb = sum((i + 1) * lp[p] for i, p in enumerate(good[:3]))
+            sigs[key] = (tuple(tuple(charpoly(lp[p]).list()) for p in good),
+                         tuple(tuple(charpoly(lp2[p]).list()) for p in sorted(lp2) if N % p),
+                         tuple(charpoly(comb).list()))
+    return sigs[key]
+
+
+def same_eigenvalues(f, g, N):
+    """f and g have the same eigenvalues at the primes not dividing N (as Galois orbits)."""
+    if degree(f) != degree(g):
+        return False
+    if f[3] is not None and g[3] is not None:
+        return signature(f, N) == signature(g, N)
+    # at least one without its field: the charpolys (omf5's, or PARI's) and the traces of T(p)^2
+    def sig(h):
+        if h[3] is None:
+            return signature(h, N)
+        good = [p for p in sorted(h[4]) if N % p]
+        return (tuple(tuple(int(x) for x in charpoly(h[4][p]).list()) for p in good),
+                tuple(tuple(int(x) for x in charpoly(h[5][p]).list()) for p in sorted(h[5]) if N % p),
+                tuple(int((h[4][p]**2).trace()) for p in good))
+    return sig(f) == sig(g)
+
+
+def level1_old(form, N, k, j):
+    """A form of level 1 (database) of weight (k, j) with the eigenvalues of form at p prime to N, or None."""
+    ps = prime_range(B)
+    for g in LEVEL1:
+        if g['weight'] != [k, j] or g['dim'] != degree(form):
+            continue
+        if all(t is None or N % p == 0 or t == trace_at(form, p) for p, t in zip(ps, g['trace_lambda_p'])):
+            return g['label']
+    return None
 
 
 def charpoly(x):
@@ -132,7 +218,9 @@ def charpoly(x):
 
 
 def eichler_invariants(wt0dir, N):
-    """{p: e_p}, from the sign of the constant form in the weight-0 data."""
+    """{p: e_p}, from the sign of the constant form in the weight-0 data; e_2 = -1 at level 2 (D5)."""
+    if N == 2:
+        return {2: -1}
     with open(os.path.join(wt0dir, 'hecke_ev_3_0_%d.dat' % N)) as f:
         rows = eval(f.read())
     ps = prime_range(B)
@@ -149,27 +237,30 @@ def process(N, W, runs, wt0dir, outdir, summary):
     ps, sq_ps = prime_range(B), [p for p in prime_range(PREC) if p * p < PREC]
     rows, records, dims, types = [], [], {}, {}
     for form in forms:
-        d, typ, coeffs, F, lp, lp2, _ = form
+        d, typ, coeffs, F, lp, lp2, _, extra = form
         if typ == 'G':
             for M in sorted(runs):
                 if M < N and N % M == 0 and runs[M] is not None:
-                    s = signature(form, N)
-                    if any(g[1] == 'G' and signature(g, N) == s for g in runs[M]):
+                    if any(g[1] == 'G' and same_eigenvalues(form, g, N) for g in runs[M]):
                         typ = 'O'
                         break
+        if typ == 'G' and level1_old(form, N, k, j):
+            typ = 'O'
         al = [[int(p), e[p] * (-1 if d % p == 0 else 1)] for p in prime_divisors(N)]
         al_string = ''.join('+' if s == 1 else '-' for _, s in al)
-        lambda_p = ['NULL' if N % p == 0 else lp[p] for p in ps]
-        lambda_p_square = ['NULL' if N % p == 0 else lp2[p] for p in sq_ps]
         row = {'field_poly': coeffs, 'aut_rep_type': typ, 'atkin_lehner_eigenvals': al,
                'atkin_lehner_string': al_string,
-               'trace_lambda_p': ['NULL' if x == 'NULL' else int(x.trace()) for x in lambda_p],
-               'trace_lambda_p_square': ['NULL' if x == 'NULL' else int(x.trace()) for x in lambda_p_square]}
-        if typ == 'G' and F.degree() > MAX_RING_DEGREE:
+               'trace_lambda_p': ['NULL' if N % p == 0 else trace_at(form, p) for p in ps],
+               'trace_lambda_p_square': ['NULL' if N % p == 0 else trace_sq_at(form, p) for p in sq_ps]}
+        if F is not None:
+            lambda_p = ['NULL' if N % p == 0 else lp[p] for p in ps]
+            lambda_p_square = ['NULL' if N % p == 0 else lp2[p] for p in sq_ps]
+        if typ == 'G' and degree(form) > MAX_RING_DEGREE:
             # no coordinates: the traces of T(p)^2, which the trace of T(p^2) needs
-            row['trace_lambda_p_squared'] = ['NULL' if x == 'NULL' else int((lp[p]**2).trace())
-                                             for p, x in zip(sq_ps, lambda_p_square)]
-        if typ == 'G' and F.degree() <= MAX_RING_DEGREE:
+            row['trace_lambda_p_squared'] = ['NULL' if N % p == 0 else
+                                             (int((lp[p]**2).trace()) if F is not None else extra['trsq'][p])
+                                             for p in sq_ps]
+        if typ == 'G' and degree(form) <= MAX_RING_DEGREE:
             t0 = time.time()
             new, record = orbit_data(N, F, lambda_p, lambda_p_square)
             row.update(new)
@@ -179,7 +270,7 @@ def process(N, W, runs, wt0dir, outdir, summary):
                   % (N, F.degree(), new['hecke_ring_index'], new['hecke_ring_generator_nbound'], time.time() - t0),
                   flush=True)
         if typ == 'G':
-            dims[al_string] = dims.get(al_string, 0) + int(F.degree())
+            dims[al_string] = dims.get(al_string, 0) + degree(form)
         types[typ] = types.get(typ, 0) + 1
         rows.append(row)
     with open(os.path.join(outdir, 'hecke_ev_%d_%d_%d.dat' % (k, j, N)), 'w') as f:
@@ -190,10 +281,19 @@ def process(N, W, runs, wt0dir, outdir, summary):
 
 
 def main(args):
-    assert args[0].startswith('--weight=')
-    W = args[0][len('--weight='):]
-    rundir, wt0dir, outdir = args[1:4]
-    levels = [int(N) for N in args[4:]]
+    global PREC, PATTERN, LEVEL1
+    opts = {}
+    while args and args[0].startswith('--'):
+        key, _, val = args.pop(0)[2:].partition('=')
+        opts[key] = val
+    W = opts['weight']
+    PREC = int(opts.get('prec', PREC))
+    PATTERN = opts.get('pattern', PATTERN)
+    if 'level1' in opts:
+        with open(opts['level1']) as f:
+            LEVEL1 = json.load(f)
+    rundir, wt0dir, outdir = args[0:3]
+    levels = [int(N) for N in args[3:]]
     a, b, k, j = weight_of(W)
     os.makedirs(outdir, exist_ok=True)
     # the runs of every divisor of every level, for the old forms
