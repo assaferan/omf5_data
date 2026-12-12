@@ -45,7 +45,7 @@ def main(sweep, out):
             link(src, os.path.join(base, 'full', '%d.dat' % N))
             nfull += 1
             for (M, r), rc2 in sorted(runs.items()):
-                if M != N or not r.startswith('p') or rc2 != 0:
+                if M != N or r == 'prec' or not r.startswith('p') or rc2 != 0:
                     continue
                 q = int(r[1:])
                 src = os.path.abspath(os.path.join(sweep, '%d_%d_%d_p%d.out' % (N, k, j, q)))
