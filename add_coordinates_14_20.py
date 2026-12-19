@@ -38,7 +38,7 @@ import re
 import sys
 import time
 
-from sage.all import Matrix, PolynomialRing, QQ, ZZ, NumberField, lcm, pari, prime_range, sage_eval, sqrt, vector
+from sage.all import prod, Matrix, PolynomialRing, QQ, ZZ, NumberField, lcm, pari, prime_range, sage_eval, sqrt, vector
 from rebasis_hecke_rings import reduced_basis
 
 B = 100
@@ -105,11 +105,38 @@ def disc(F, rows):
     return ZZ(Matrix(QQ, [[(x * y).trace() for y in els] for x in els]).det())
 
 
-def proved_factorization(n):
-    fac = [(ZZ(p), int(e)) for p, e in ZZ(n).factor(proof=False)]
+FACTOR_SECONDS = float(os.environ.get("FACTOR_SECONDS", 600))
+
+
+def proved_factorization(n, seconds=None):
+    """
+    (factorization, complete): the factorization of n, every prime factor proved prime.  With
+    seconds, if the factorization does not finish in that time: the primes below 10^7 and the
+    cofactor (complete False; the cofactor is the last entry, with exponent 1, and may be composite).
+    """
+    from sage.all import alarm, cancel_alarm
+    from cysignals.signals import AlarmInterrupt
+    n = ZZ(n)
+    try:
+        if seconds:
+            alarm(seconds)
+        fac = [(ZZ(p), int(e)) for p, e in n.factor(proof=False)]
+    except AlarmInterrupt:
+        fac = None
+    finally:
+        if seconds:
+            cancel_alarm()
+    if fac is None:
+        part = pari(n).factor(10**7)
+        fac = [(ZZ(p), int(e)) for p, e in zip(part[0], part[1])]
+        small = [(p, e) for p, e in fac if p < 10**7]
+        rest = n // prod(p**e for p, e in small)
+        if rest == 1:
+            return small, True
+        return small + [(rest, 1)], False
     for p, e in fac:
         assert p.is_prime(proof=True), "%d is not prime" % p
-    return fac
+    return fac, True
 
 
 def orbit_data(N, F, lambda_p, lambda_p_square):
@@ -131,8 +158,10 @@ def orbit_data(N, F, lambda_p, lambda_p_square):
         nbound = j
     assert M == H
     dH = disc(F, H)
-    fac = proved_factorization(abs(dH))
-    P = [int(p) for p, e in fac if e >= 2]
+    fac, complete = proved_factorization(abs(dH), FACTOR_SECONDS)
+    # incomplete: O_K below is maximal only at the primes found (below 10^7), so the field data is
+    # left out and [O_K : H] is only a lower bound for the index; H and the coordinates are exact
+    P = [int(p) for p, e in (fac if complete else fac[:-1]) if e >= 2]
     pol = F.polynomial()
     if P:
         O1 = [vector(QQ, [QQ(c) for c in pari(b).Vecrev()] + [0] * (d - len(pari(b).Vecrev())))
@@ -144,6 +173,14 @@ def orbit_data(N, F, lambda_p, lambda_p_square):
     index = ZZ((dH / dK).sqrt())
     assert index**2 * dK == dH
     # the field
+    if not complete:
+        red, fdisc = None, None
+    else:
+        red, fdisc = field_of(F, OK, pol, dK, fac)
+    return finish(N, F, a, H, nbound, index, lambda_p, lambda_p_square, dH, fac, complete, dK, fdisc, red)
+
+
+def field_of(F, OK, pol, dK, fac):
     nf = pari.nfinit([pari(pol), pari([pari(F(list(r)).polynomial()) for r in triangular(OK)])])
     assert ZZ(pari('(x) -> x.disc')(nf)) == dK, "nfinit disagrees on the discriminant"
     red = pari.polredabs(nf)
@@ -157,6 +194,10 @@ def orbit_data(N, F, lambda_p, lambda_p_square):
     assert rest == 1
     if dK < 0:
         fdisc = [[-1, 1]] + fdisc
+    return red, fdisc
+
+
+def finish(N, F, a, H, nbound, index, lambda_p, lambda_p_square, dH, fac, complete, dK, fdisc, red):
     # a basis of H starting with 1, reduced against lambda_p (rebasis_hecke_rings.reduced_basis)
     mat = reduced_basis(Matrix(QQ, H), [vector(QQ, list(x)) for x in lambda_p if x != 'NULL'])
     inv = mat**(-1)
@@ -188,7 +229,8 @@ def orbit_data(N, F, lambda_p, lambda_p_square):
         if x != 'NULL':
             assert sum(c * b for c, b in zip(v, basis)) == x, N
     record = {'hecke_ring_disc_factorization': ([[-1, 1]] if dH < 0 else []) + [[int(p), int(e)] for p, e in fac],
-              'field_disc': int(dK), 'field_disc_factorization': fdisc, 'polredabs': red}
+              'hecke_ring_disc_factored': complete,
+              'field_disc': int(dK) if complete else None, 'field_disc_factorization': fdisc, 'polredabs': red}
     return new, record
 
 
