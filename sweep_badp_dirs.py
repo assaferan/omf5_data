@@ -18,7 +18,12 @@ runs with rc 0 are linked, and a level's -p runs only if its main run finished.
     python3 sweep_badp_dirs.py SWEEP OUT
 then, for each weight, from the lmfdb root:
     sage -python -m smf_lmfdb.db_tables.add_bad_primes --weight K,J --runs-full OUT/K_J/full
-        --sweep1 OUT/K_J/sweep1 --sweep2 OUT/K_J/sweep2 --cases OUT/K_J/cases.json --types G
+        --sweep1 OUT/K_J/sweep1 --sweep2 OUT/K_J/sweep2 --cases OUT/K_J/cases.json --types P,G [N ...]
+--types P,G and not G alone: the Saito-Kurokawa lifts (type P) that add_paramodular_weights.py
+loads have no values at p | N (smf_lmfdb PR #70), and add_bad_primes.py fills them from the
+classical form.  --types G is only for a level whose P orbits add_bad_primes.py has already
+converted, since that conversion is not idempotent.  Pass the levels (the in-box ones) to
+leave the other levels of the weight alone.
 """
 import json
 import os
