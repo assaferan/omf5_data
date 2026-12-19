@@ -8,20 +8,27 @@ forms at level 768, where there is no space at level 256 to see them in, but als
 16.4.a.a at level 976).  The LMFDB has none of them in its newspaces: every one of its P
 newforms is the lift of a form of its own level.
 
-Each record of type 'P' is matched to the newforms f of weight 4, trivial character, level
+Each record of type 'P' is matched to the newforms f of weight 2k - 2, trivial character, level
 dividing N and dimension the degree of its field, with
-    tr lambda_p = tr a_p(f) + d (p + p^2)
-at every good p < 100.  It must match exactly one; if f has level < N the record becomes 'O'.
-Nothing else in the record changes.  The newforms come from the LMFDB's mf_newforms (read
-only), so run this from an LMFDB checkout:
+    tr lambda_p = tr a_p(f) + d (p^(k-2) + p^(k-1))
+at every good p < 100 (k = 3: weight 4 and d (p + p^2)).  It must match exactly one; if f has
+level < N the record becomes 'O'.  Nothing else in the record changes.  For k > 3 (the folders
+hecke_evs_K_0, --weight=K) the type counts of summary_K_0.json are recounted from the records, in
+their order, as convert_weight_runs.py counts them.  The newforms come from the LMFDB's
+mf_newforms (read only), so run this from an LMFDB checkout:
 
-    PYTHONPATH=/path/to/lmfdb sage -python fix_old_lifts.py [N ...]   # all levels by default; run in the repository root
+    PYTHONPATH=/path/to/lmfdb sage -python fix_old_lifts.py [--weight=K] [N ...]   # all levels by default; run in the repository root
+
+At odd k, a lift of a form of level 1 at a level N > 1 need not be an old paramodular form: the
+orthogonal side has such lifts at odd k (the lifts to the compact inner form; Ibukiyama), where
+S_k(K(N)) has no lift of a form of level 1.  They are typed 'O' as well.
 
 The same records in hecke_evs_3_0/data_nl_200 (matched as in fix_nl_200_types.py, by field
 polynomial, traces of lambda_p for p < 100 and Atkin-Lehner signs, which that script made the
 same) get the same type.
 """
 import glob
+import json
 import re
 import sys
 from collections import Counter
@@ -32,13 +39,14 @@ from rebasis_hecke_rings import dump, load
 from fix_nl_200_types import traces
 
 PS = prime_range(100)
+K = 3             # --weight: the paramodular weight (K, 0)
 _classical = {}
 
 
 def classical(M, d):
     if (M, d) not in _classical:
         _classical[(M, d)] = list(db.mf_newforms.search(
-            {'level': M, 'weight': 4, 'char_orbit_index': 1, 'dim': d}, ['label', 'level', 'traces']))
+            {'level': M, 'weight': 2 * K - 2, 'char_orbit_index': 1, 'dim': d}, ['label', 'level', 'traces']))
     return _classical[(M, d)]
 
 
@@ -48,13 +56,13 @@ def lifted_form(N, e):
     good = [(i, p) for i, p in enumerate(PS) if N % p and i < len(tr) and tr[i] != 'NULL']
     assert len(good) >= 10, (N, e['field_poly'])
     hits = [f for M in divisors(N) for f in classical(M, d)
-            if all(int(tr[i]) == f['traces'][p - 1] + d * (p + p * p) for i, p in good)]
+            if all(int(tr[i]) == f['traces'][p - 1] + d * (p**(K - 2) + p**(K - 1)) for i, p in good)]
     assert len(hits) == 1, "level %d, field %s: %d classical forms match" % (N, e['field_poly'], len(hits))
     return hits[0]
 
 
 def process(N, stats):
-    fname = 'hecke_evs_3_0/data/hecke_ev_3_0_%d.dat' % N
+    fname = 'hecke_evs_%d_0/data/hecke_ev_%d_0_%d.dat' % (K, K, N)
     with open(fname) as f:
         text = f.read()
     nl = "\n" if text.endswith("\n") else ""
@@ -77,7 +85,25 @@ def process(N, stats):
         with open(fname, 'w') as f:
             f.write(dump(entries) + nl)
         print("level %d: %s" % (N, ", ".join("#%d (lift of %s)" % c for c in changed)), flush=True)
-    process_nl_200(N, entries, stats)
+        if K != 3:
+            recount_types(N, entries)
+    if K == 3:
+        process_nl_200(N, entries, stats)
+
+
+def recount_types(N, entries):
+    fname = 'hecke_evs_%d_0/summary_%d_0.json' % (K, K)
+    with open(fname) as f:
+        text = f.read()
+    summary = json.loads(text)
+    assert json.dumps(summary) == text, "%s is not reproduced from what was read" % fname
+    types = {}
+    for e in entries:
+        types[e['aut_rep_type']] = types.get(e['aut_rep_type'], 0) + 1
+    assert sum(types.values()) == sum(summary[str(N)]['types'].values())
+    summary[str(N)]['types'] = types
+    with open(fname, 'w') as f:
+        f.write(json.dumps(summary))
 
 
 def process_nl_200(N, data, stats):
@@ -111,8 +137,12 @@ def process_nl_200(N, data, stats):
 
 
 if __name__ == '__main__':
-    levels = sorted(map(int, sys.argv[1:])) or sorted(
-        int(re.search(r'_(\d+)\.dat$', f).group(1)) for f in glob.glob('hecke_evs_3_0/data/hecke_ev_3_0_*.dat'))
+    args = sys.argv[1:]
+    for a in [a for a in args if a.startswith('--weight=')]:
+        K = int(a.split('=')[1])
+        args.remove(a)
+    levels = sorted(map(int, args)) or sorted(
+        int(re.search(r'_(\d+)\.dat$', f).group(1)) for f in glob.glob('hecke_evs_%d_0/data/hecke_ev_%d_0_*.dat' % (K, K)))
     stats = Counter()
     for N in levels:
         process(N, stats)
